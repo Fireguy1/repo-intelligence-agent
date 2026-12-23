@@ -1,26 +1,91 @@
 # Repo Intelligence Agent
 
-A local command-line tool for exploring Python repositories and preparing GitHub issue drafts.
+A local browser app for searching Python, JavaScript, TypeScript and Go code with Tree-sitter and MiniLM, summarizing sample issues, and reviewing issue drafts. LangGraph routes requests and remembers the last code match in each thread. Chroma stores code embeddings, and SQLite stores the sample data, thread checkpoints, and issue publication records.
 
-| Command | Behavior |
-| --- | --- |
-| `search` | Finds Python classes and functions by name, documentation, or implementation and returns file and line references. |
-| `issues` | Counts bundled sample issues by status or label using SQLite. |
-| `draft` | Prints an issue title and description as Markdown for review. |
+## Try it
 
-## Run locally
+Use Python 3.12 and open [the local app](http://127.0.0.1:8000) after starting the server.
 
-Requires Python 3.11 or later. The tool uses the standard library and runs offline without API keys.
-
-```sh
-python -m repo_agent search "normalize label" --root examples
-python -m repo_agent issues --by status
-python -m repo_agent draft "Improve the docs" --body "Add a local search example."
-python -m unittest discover -s tests -v
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+$env:REPO_AGENT_DEMO_APPROVAL = '1'
+.\.venv\Scripts\python.exe -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
 ```
 
-## How it works
+The example workspace runs without API keys. On first semantic search, Chroma downloads its default local embedding model. The app uses the bundled Python repository and synthetic issues unless you configure a different code root.
 
-Search indexes Python definitions with the syntax tree parser and ranks them by keyword overlap, giving more weight to matches in symbol names and docstrings. It reads files without importing them.
+- **Find function normalize_label** returns the matching file and line. Follow with **show me that function** to recall the last result in that thread.
+- **Find format_title; count issues by label** runs both tools in order.
+- **Draft an issue: Improve search help** shows a draft and pauses for approval. Demo mode records a simulated result. Without demo mode or a GitHub writer, drafts remain previews.
 
-The issue reports use in-memory SQLite with synthetic data and a fixed set of read-only queries. Drafts are printed locally for review. The current CLI has no GitHub write integration.
+The existing command-line tools also work. Try `python -m repo_agent search "normalize label" --root examples` for the dependency-free keyword search.
+
+## Configuration
+
+Put settings in a local `.env` file or supply them through the environment. Leave credentials blank until you need the corresponding integration.
+
+| Setting | Purpose |
+| --- | --- |
+| `REPO_AGENT_DATA_DIR` | Directory for SQLite and Chroma data. Defaults to `.repo-agent`. |
+| `REPO_AGENT_ACCESS_TOKEN` | Set a long random operator secret. Enter it in Connection settings and press Tab. Required for custom code or live integrations. |
+| `REPO_AGENT_CODE_ROOT` | Local repository folder to index. By default the app indexes `examples/`. |
+| `REPO_AGENT_DEMO_APPROVAL=1` | Exercise the approval UI with a simulated writer. |
+| `GITHUB_REPO`, `GITHUB_TOKEN` | Set REPO_AGENT_DEMO_APPROVAL=0 to enable real writes to one configured repository. Use an Issues-write token for that repository. |
+| `REPO_AGENT_GEMINI_MODEL`, `GEMINI_API_KEY` | Send questions to Gemini for tool planning and SQLite query generation. Choose a model with structured output support. |
+| `REPO_AGENT_LANGSMITH=1`, `LANGSMITH_API_KEY` | Send parent and per-node traces with routing source, selected tools, approval outcome and timing to LangSmith. Request text, drafts, code, and credentials stay out of those traces. |
+
+GitHub writes require a separate approval for the specific draft. An action ID is stored before the network request. An ambiguous result asks the operator to check GitHub for that ID before trying another write. This setup assumes one application process and one trusted operator or team sharing a token.
+
+## Run tests and benchmark
+
+```sh
+python -m pytest tests -q
+python -m evaluation.run --split development
+python -m evaluation.run --split held_out
+```
+
+The benchmark uses fixed sample issues, the bundled code fixture, and a simulated GitHub writer. Its [scorecard](evaluation/results.md) reports tool routing and result correctness. It does not measure semantic ranking quality or Gemini accuracy.
+
+## Authentication and data
+
+Copy `.env.example` to `.env` if you need configuration. Keep this file private. The bundled demo accepts requests without login on localhost. When authentication is enabled, `POST /api/token` exchanges the operator secret in an Authorization Bearer header for a 30-minute HS256 JWT. Use the JWT as the bearer value for `/ask` and the message, thread and approval endpoints. Sessions expire on server restart. The browser holds the JWT in memory, so sign in again after reloading. This is a single-operator application.
+
+The assistant seeds 32 synthetic issues on startup. With Gemini configured, try **How many open bugs are there?** The SQLDatabaseToolkit supplies the table schema. Only a single SELECT can run, through a separate SQLite read-only connection with a table and function allowlist, an execution budget and a 50-row display limit. The browser displays SQL and results. Gemini receives the request and schema. Without a model, or if planning fails, the local router handles search, fixed reports and drafts. The CLI and `/ask` retain a smaller four-issue example.
+
+Tree-sitter indexes named declarations up to 1 MB per file. The search results include source excerpts. Use a folder you trust and remove secrets from source before indexing. GitHub publication uses the REST issues endpoint after approval. The draft and the response are stored locally. To check an integration, use a sandbox repository, cancel a draft first, then approve a separate test draft and check its issue URL. LangSmith traces show the node sequence and decision metadata without raw request bodies.
+
+## Docker
+
+From the repository root, build both services and start the web app.
+
+```powershell
+docker compose --profile mcp build
+docker compose up -d assistant
+```
+
+Open [the local app](http://127.0.0.1:8000). To stop it, run `docker compose down`. SQLite, Chroma and the MiniLM cache persist in named volumes. The first search needs network access for the model download. Set `REPO_AGENT_HOST_ROOT=C:/path/to/repo` in `.env` to mount another folder read-only for both services. Set the operator secret for the web app and recreate the service after changing settings. Native Python uses `REPO_AGENT_CODE_ROOT` instead.
+
+## MCP over Docker stdio
+
+The client starts its own container on demand. The web app can be stopped. The MCP service exposes only `search_code`, receives no app API keys, and uses a separate Chroma index. Run one MCP process per index. Keep stdin open and disable the TTY to preserve protocol messages. Configure a compatible desktop client as follows, replacing the example path with the absolute path to your clone.
+
+```json
+{
+  "mcpServers": {
+    "repo-intelligence": {
+      "command": "docker",
+      "args": ["compose", "-f", "C:/path/to/repo-intelligence-agent/compose.yaml",
+               "run", "--rm", "--no-deps", "-T", "mcp"]
+    }
+  }
+}
+```
+
+Ask the client to call `search_code` with `{"query":"normalize_label","limit":3}`. The bundled example should return `labels.py` with line numbers and source. Allow time for the initial model download. No HTTP port is required for MCP. For native stdio use `python -m repo_agent.mcp_server` from the project folder.
+
+## Integration checks
+
+- `python -m evaluation.smoke` checks local embeddings, reports, simulated approval and thread recovery after restart.
+- `python -m evaluation.mcp_smoke` starts a native MCP subprocess and checks discovery and semantic retrieval.
+- `python -m evaluation.docker_smoke` needs Docker Compose and port 8000 free. CI builds both services, recreates the web container, resumes a simulated approval and calls the MCP tool over Docker stdio. The check uses an isolated project and removes its temporary volumes.

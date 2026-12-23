@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Repo Intelligence Agent</title>
+  <link rel="stylesheet" href="/assets/style.css">
+  <script src="/assets/app.js" defer></script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Repo Intelligence Agent</h1>
+      <button id="reset" type="button">New thread</button>
+    </header>
+    <details id="connection">
+      <summary>Connection settings</summary>
+      <label for="token">Operator secret, if enabled (press Tab to sign in)</label>
+      <input id="token" type="password" autocomplete="off">
+    </details>
+    <div class="examples" aria-label="Example requests">
+      <button type="button" data-request="Find function normalize_label">Find a function</button>
+      <button type="button" data-request="Count issues by status">Count sample issues</button>
+      <button type="button" data-request="Draft an issue: Improve search help">Draft an issue</button>
+    </div>
+    <section id="history" aria-label="Conversation" aria-live="polite"></section>
+    <form id="ask">
+      <label for="request">Ask about your repository</label>
+      <div class="compose">
+        <input id="request" type="text" maxlength="500" required placeholder="Find function normalize_label">
+        <button type="submit" id="send">Send</button>
+      </div>
+    </form>
+    <p id="status" role="status"></p>
+  </main>
+</body>
+</html>

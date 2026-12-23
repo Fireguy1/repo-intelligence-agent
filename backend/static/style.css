@@ -1,0 +1,24 @@
+:root { color-scheme: light; font-family: "Segoe UI", system-ui, sans-serif; color: #142b36; background: #edf3f5; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { max-width: 54rem; margin: 3rem auto; padding: 1.75rem; background: #fff; border: 1px solid #c9d9df; border-radius: 1rem; }
+header, .compose, .examples, .approval { display: flex; gap: .65rem; align-items: center; }
+header { justify-content: space-between; }
+h1 { margin: 0; font-size: clamp(1.3rem, 4vw, 2rem); }
+button, input { font: inherit; padding: .65rem .85rem; border-radius: .5rem; border: 1px solid #a6bac3; }
+button { background: #f4f8f9; color: #142b36; cursor: pointer; }
+button:disabled { opacity: .5; cursor: default; }
+button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid #006878; outline-offset: 2px; }
+details { margin-top: 1.25rem; color: #38515b; }
+details label { margin-top: .6rem; }
+.examples { flex-wrap: wrap; margin: 1rem 0; }
+#history { display: grid; gap: .8rem; max-height: 52vh; overflow: auto; }
+article { border-left: 3px solid #287080; background: #eef6f7; padding: .65rem .85rem; }
+article.request { background: #f4f4f1; border-color: #71755e; }
+article pre { margin: .45rem 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+article h2 { margin: 0; font-size: .97rem; }
+label { display: block; font-weight: 600; margin: .7rem 0 .35rem; }
+.compose input { flex: 1; min-width: 0; }
+#send, .approval button:first-child { background: #126277; color: #fff; border-color: #126277; }
+#status { min-height: 1.25em; margin-bottom: 0; }
+@media (max-width: 42rem) { main { margin: .85rem; padding: 1rem; } }

@@ -1,0 +1,24 @@
+{"split":"development","request":"find normalize_label","tools":["search_code"],"contains":"normalize_label"}
+{"split":"development","request":"count issues by label","tools":["issue_summary"],"contains":"enhancement"}
+{"split":"development","request":"draft an issue: Improve docs","tools":["preview_draft"],"contains":"denied","approve":false}
+{"split":"development","request":"find format_title; count issues by status","tools":["search_code","issue_summary"],"contains":"format_title"}
+{"split":"development","request":"what should I do today","tools":["help"],"contains":"Try"}
+{"split":"development","request":"summarize the sample issues by status","tools":["issue_summary"],"contains":"open"}
+{"split":"development","request":"look up class quasar","tools":["search_code"],"contains":"matches"}
+{"split":"development","request":"create an issue: Document sample data","tools":["preview_draft"],"contains":"simulated","approve":true}
+{"split":"held_out","request":"find function normalize_label","tools":["search_code"],"contains":"normalize_label"}
+{"split":"held_out","request":"search for format title","tools":["search_code"],"contains":"format_title"}
+{"split":"held_out","request":"look up normalize label","tools":["search_code"],"contains":"normalize_label"}
+{"split":"held_out","request":"count the sample issues by STATUS?","tools":["issue_summary"],"contains":"closed"}
+{"split":"held_out","request":"summarize issues by label","tools":["issue_summary"],"contains":"testing"}
+{"split":"held_out","request":"how many issues are open?","tools":["issue_summary"],"contains":"open"}
+{"split":"held_out","request":"prepare a GitHub issue about README spacing","tools":["preview_draft"],"contains":"denied","approve":false}
+{"split":"held_out","request":"open an issue: Update the example","tools":["preview_draft"],"contains":"simulated","approve":true}
+{"split":"held_out","request":"draft an issue titled Add more fixtures","tools":["preview_draft"],"contains":"denied","approve":false}
+{"split":"held_out","request":"find function format_title and then count issues by label","tools":["search_code","issue_summary"],"contains":"documentation"}
+{"split":"held_out","request":"count sample issues by status; look up normalize label","tools":["issue_summary","search_code"],"contains":"normalize_label"}
+{"split":"held_out","request":"find normalize_label; show me that function","tools":["search_code","repeat_match"],"contains":"labels.py"}
+{"split":"held_out","request":"show me that function","tools":["repeat_match"],"contains":"first"}
+{"split":"held_out","request":"find an issue","tools":["help"],"contains":"Try"}
+{"split":"held_out","request":"change the status of issue 4","tools":["help"],"contains":"Try"}
+{"split":"held_out","request":"hello there","tools":["help"],"contains":"Try"}

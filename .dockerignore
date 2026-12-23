@@ -1,0 +1,13 @@
+.git
+.github
+.env
+.env.*
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+.repo-agent
+.venv
+**/__pycache__
+tests
+evaluation

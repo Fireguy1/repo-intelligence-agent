@@ -1,0 +1,51 @@
+services:
+  assistant:
+    build: .
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 18
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      REPO_AGENT_CODE_ROOT: ${REPO_AGENT_HOST_ROOT:+/app/examples}
+      REPO_AGENT_ACCESS_TOKEN: ${REPO_AGENT_ACCESS_TOKEN:-}
+      REPO_AGENT_DEMO_APPROVAL: ${REPO_AGENT_DEMO_APPROVAL:-1}
+      GITHUB_REPO: ${GITHUB_REPO:-}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      REPO_AGENT_GEMINI_MODEL: ${REPO_AGENT_GEMINI_MODEL:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      REPO_AGENT_LANGSMITH: ${REPO_AGENT_LANGSMITH:-0}
+      LANGSMITH_PROJECT: ${LANGSMITH_PROJECT:-repo-intelligence-agent}
+      LANGSMITH_API_KEY: ${LANGSMITH_API_KEY:-}
+    volumes:
+      - type: bind
+        source: ${REPO_AGENT_HOST_ROOT:-./examples}
+        target: /app/examples
+        read_only: true
+        bind:
+          create_host_path: false
+      - assistant_data:/data
+      - model_cache:/home/appuser/.cache
+
+  mcp:
+    profiles: ["mcp"]
+    build: .
+    command: ["python", "-m", "repo_agent.mcp_server"]
+    stdin_open: true
+    tty: false
+    volumes:
+      - type: bind
+        source: ${REPO_AGENT_HOST_ROOT:-./examples}
+        target: /app/examples
+        read_only: true
+        bind:
+          create_host_path: false
+      - mcp_data:/data
+      - model_cache:/home/appuser/.cache
+
+volumes:
+  mcp_data:
+  assistant_data:
+  model_cache:
