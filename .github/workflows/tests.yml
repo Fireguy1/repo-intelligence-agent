@@ -1,19 +1,67 @@
-name: Tests
+name: Test and publish
 
 on: [push, pull_request]
 
 permissions:
   contents: read
 
+concurrency:
+  group: repo-agent-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: python -m pip install -r requirements.txt
       - run: python -m pytest tests -q
       - run: python -m evaluation.run
-      - run: python -m evaluation.docker_smoke
+      - name: Test Docker and MCP
+        run: python -m evaluation.docker_smoke
+        env:
+          EXPORT_TESTED_IMAGE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'Fireguy1/repo-intelligence-agent' }}
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'Fireguy1/repo-intelligence-agent'
+        with:
+          name: tested-image
+          path: tested-image.tar
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+
+  publish:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'Fireguy1/repo-intelligence-agent'
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+      contents: read
+    env:
+      IMAGE: ghcr.io/fireguy1/repo-intelligence-agent
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested-image
+      - name: Load the tested image
+        run: |
+          docker load --input tested-image.tar
+          docker tag repo-agent:tested "$IMAGE:sha-$GITHUB_SHA"
+          docker tag repo-agent:tested "$IMAGE:latest"
+      - name: Publish to GitHub Packages
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          trap 'docker logout ghcr.io' EXIT
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:sha-$GITHUB_SHA"
+          head=$(curl -fsS -H "Authorization: Bearer $GHCR_TOKEN" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/git/ref/heads/main" | jq -er .object.sha)
+          if [[ "$head" == "$GITHUB_SHA" ]]; then
+            docker push "$IMAGE:latest"
+          fi

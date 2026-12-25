@@ -89,3 +89,22 @@ Ask the client to call `search_code` with `{"query":"normalize_label","limit":3}
 - `python -m evaluation.smoke` checks local embeddings, reports, simulated approval and thread recovery after restart.
 - `python -m evaluation.mcp_smoke` starts a native MCP subprocess and checks discovery and semantic retrieval.
 - `python -m evaluation.docker_smoke` needs Docker Compose and port 8000 free. CI builds both services, recreates the web container, resumes a simulated approval and calls the MCP tool over Docker stdio. The check uses an isolated project and removes its temporary volumes.
+
+## Container releases
+
+Pull requests run tests only. After a successful push to main, GitHub Actions publishes the tested Linux image to GitHub Packages. The release job uses the built-in GitHub token. No personal token or model credentials are needed for publishing.
+
+The current release uses the latest tag. For a specific build use sha- followed by the full commit hash. Both commands below use the same image. Private packages require a Docker login to ghcr.io with package read access.
+
+~~~powershell
+docker pull ghcr.io/fireguy1/repo-intelligence-agent:latest
+docker run --rm -p 127.0.0.1:8000:8000 ghcr.io/fireguy1/repo-intelligence-agent:latest
+~~~
+
+For an MCP client, use this stdio command instead.
+
+~~~powershell
+docker run --rm -i ghcr.io/fireguy1/repo-intelligence-agent:latest python -m repo_agent.mcp_server
+~~~
+
+These quick starts use disposable storage. Use Compose for persistent data and custom repository mounts.

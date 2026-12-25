@@ -37,6 +37,14 @@ def main():
         verify_restart(open_client)
         compose("exec", "-T", "assistant", "test", "-s", "/data/chroma/chroma.sqlite3")
         asyncio.run(verify("docker", [*base, "run", "--rm", "--no-deps", "-T", "mcp"], env))
+        if os.getenv("EXPORT_TESTED_IMAGE") == "true":
+            # Save the image itself, never the running container or its data volumes.
+            image = subprocess.check_output(
+                ["docker", *base, "images", "-q", "assistant"], env=env, text=True
+            ).strip()
+            subprocess.run(["docker", "tag", image, "repo-agent:tested"], check=True)
+            subprocess.run(["docker", "save", "-o", "tested-image.tar", "repo-agent:tested"],
+                           check=True)
     finally:
         compose("--profile", "mcp", "down", "--volumes", "--rmi", "local")
 
