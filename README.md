@@ -2,7 +2,74 @@
 
 A local browser app for searching Python, JavaScript, TypeScript and Go code with Tree-sitter and MiniLM, summarizing sample issues, and reviewing issue drafts. LangGraph routes requests and remembers the last code match in each thread. Chroma stores code embeddings, and SQLite stores the sample data, thread checkpoints, and issue publication records.
 
-## Try it
+## Docker quick start
+
+Start Docker Desktop in Linux container mode and open PowerShell. You can use the published image without cloning the repository or installing Python. Choose one option at a time.
+
+| Feature | Option 1 · No keys | Option 2 · Your own keys |
+| --- | --- | --- |
+| Semantic code search, thread memory and sample issue counts | Yes | Yes |
+| Issue approval | Simulated | Simulated or real GitHub issues |
+| AI routing and custom SQL reports | No | With Gemini |
+| Per-node traces | No | With LangSmith |
+
+Both options start with the bundled code and 32 sample issues. Connecting GitHub enables issue creation. It does not import your repository or its issues. To search your own files, see [Docker Compose](#docker-compose).
+
+### Option 1 — Try the demo without API keys
+
+Run this command in PowerShell. Docker downloads the image if needed. No `.env` file is required.
+
+```powershell
+docker run --rm -p 127.0.0.1:8000:8000 -e REPO_AGENT_DEMO_APPROVAL=1 ghcr.io/fireguy1/repo-intelligence-agent:latest
+```
+
+When the server starts, open [http://127.0.0.1:8000](http://127.0.0.1:8000). Leave the terminal open. Try these requests in order.
+
+1. **Find function normalize_label** — look for `labels.py`. The first search downloads MiniLM and may take a moment.
+2. **Show me that function** — the assistant recalls the previous match.
+3. **Count issues by status** — expect 22 open and 10 closed sample issues.
+4. **Draft an issue: Improve setup instructions** — click **Approve** to see a simulated result. Nothing is sent to GitHub.
+
+Press **Ctrl+C** in PowerShell to stop the demo before starting another container.
+
+### Option 2 — Run with your own API keys
+
+**1. Create a private configuration file.** Open PowerShell in a folder where you want to keep your settings. Run `notepad .env` and accept the prompt to create the file. Save it as `.env`, without a `.txt` extension. Keep it out of Git.
+
+Paste the following settings. Replace `REPLACE_WITH_A_LONG_RANDOM_SECRET` with a private password you generate for this app. This is the only value you enter in the web interface.
+
+```dotenv
+REPO_AGENT_ACCESS_TOKEN=REPLACE_WITH_A_LONG_RANDOM_SECRET
+REPO_AGENT_DEMO_APPROVAL=1
+GEMINI_API_KEY=
+REPO_AGENT_GEMINI_MODEL=
+GITHUB_REPO=
+GITHUB_TOKEN=
+REPO_AGENT_LANGSMITH=0
+LANGSMITH_API_KEY=
+```
+
+**2. Enable only the services you need.** Leave the other settings as shown.
+
+- **Gemini** — get a key from [Google AI Studio](https://aistudio.google.com/apikey). Set `GEMINI_API_KEY` and enter a model ID that supports structured output in `REPO_AGENT_GEMINI_MODEL`. Try **How many open bugs are there?** Gemini receives your request and the sample database schema.
+- **GitHub** — for real issue creation, set `GITHUB_REPO=owner/repository` using your test repository, create a [fine-grained token](https://github.com/settings/personal-access-tokens/new) scoped to that repository with **Issues: Read and write**, and set `GITHUB_TOKEN`. **Change `REPO_AGENT_DEMO_APPROVAL` to `0`.** The app refuses to start with a GitHub token in demo mode. Approving a draft now creates a real issue. To keep simulating approvals, leave the token blank and keep demo mode at `1`.
+- **LangSmith** — create an API key in [LangSmith](https://smith.langchain.com/), set `LANGSMITH_API_KEY` and change `REPO_AGENT_LANGSMITH` to `1`. Check the `repo-intelligence-agent` project after sending a request.
+
+**3. Start the app** from the folder containing `.env`.
+
+```powershell
+docker run --rm --env-file .env -p 127.0.0.1:8000:8000 ghcr.io/fireguy1/repo-intelligence-agent:latest
+```
+
+**4. Sign in.** Open [http://127.0.0.1:8000](http://127.0.0.1:8000), expand **Connection settings**, enter your `REPO_AGENT_ACCESS_TOKEN` value and press **Tab**. After editing `.env`, stop the container with **Ctrl+C** and run the command again.
+
+### Troubleshooting
+
+- **Image unavailable or access denied?** If the package is private, sign in with `docker login ghcr.io` using an account with package access. Alternatively, [build from source](#docker-compose) with a local clone.
+- **Port 8000 in use?** Change `127.0.0.1:8000:8000` to `127.0.0.1:8001:8000` and open [http://127.0.0.1:8001](http://127.0.0.1:8001).
+- **Want to keep your data?** Both quick starts remove the container and its local data when stopped. [Docker Compose](#docker-compose) keeps your threads, index and model cache between runs.
+
+## Run locally with Python
 
 Use Python 3.12 and open [the local app](http://127.0.0.1:8000) after starting the server.
 
@@ -55,9 +122,9 @@ The assistant seeds 32 synthetic issues on startup. With Gemini configured, try 
 
 Tree-sitter indexes named declarations up to 1 MB per file. The search results include source excerpts. Use a folder you trust and remove secrets from source before indexing. GitHub publication uses the REST issues endpoint after approval. The draft and the response are stored locally. To check an integration, use a sandbox repository, cancel a draft first, then approve a separate test draft and check its issue URL. LangSmith traces show the node sequence and decision metadata without raw request bodies.
 
-## Docker
+## Docker Compose
 
-From the repository root, build both services and start the web app.
+Clone the repository and open PowerShell in its root folder. For a key-free demo, leave the app credentials unset. To use your keys, save the Option 2 settings in the repository root as `.env`. Compose reads this file automatically. Build both services and start the web app.
 
 ```powershell
 docker compose --profile mcp build
@@ -94,17 +161,10 @@ Ask the client to call `search_code` with `{"query":"normalize_label","limit":3}
 
 Pull requests run tests only. After a successful push to main, GitHub Actions publishes the tested Linux image to GitHub Packages. The release job uses the built-in GitHub token. No personal token or model credentials are needed for publishing.
 
-The current release uses the latest tag. For a specific build use sha- followed by the full commit hash. Both commands below use the same image. Private packages require a Docker login to ghcr.io with package read access.
-
-~~~powershell
-docker pull ghcr.io/fireguy1/repo-intelligence-agent:latest
-docker run --rm -p 127.0.0.1:8000:8000 ghcr.io/fireguy1/repo-intelligence-agent:latest
-~~~
+Run `docker pull ghcr.io/fireguy1/repo-intelligence-agent:latest` to fetch the newest image before starting the app. For a specific release, replace `latest` with `sha-` followed by the full commit hash.
 
 For an MCP client, use this stdio command instead.
 
 ~~~powershell
 docker run --rm -i ghcr.io/fireguy1/repo-intelligence-agent:latest python -m repo_agent.mcp_server
 ~~~
-
-These quick starts use disposable storage. Use Compose for persistent data and custom repository mounts.
